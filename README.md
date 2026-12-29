@@ -35,6 +35,13 @@ Dynamic Island สำหรับ Mac ที่ทำมาเพื่อคน
 - macOS 26 ขึ้นไป
 - Xcode 26 ขึ้นไป สำหรับ build เอง
 
+## ดาวน์โหลด
+1. โหลด [MyIsland-0.1.dmg](https://github.com/ssiriiji/MyIsland/releases/download/v0.1/MyIsland-0.1.dmg) แล้วเปิดไฟล์
+2. ลาก MyIsland ไปที่ Applications แล้วเปิดแอป
+3. ครั้งแรก macOS จะบล็อกไว้ ให้ปิดหน้าต่างเตือน ไปที่ System Settings > Privacy & Security เลื่อนลงแล้วกด "Open Anyway"
+
+ที่ macOS เตือนเพราะแอปยังไม่ได้ผ่านการตรวจ (notarize) จาก Apple ซึ่งต้องใช้บัญชีแบบเสียเงิน ถ้าไม่สบายใจ ให้ build จากโค้ดเองตามด้านล่าง แอปไม่อัปเดตเอง และหลังลงเวอร์ชันใหม่ macOS อาจถามสิทธิ์อีกครั้ง
+
 ## ติดตั้งจากโค้ด
 ```sh
 git clone https://github.com/ssiriiji/MyIsland.git
