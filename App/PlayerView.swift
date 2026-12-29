@@ -76,6 +76,27 @@ struct PlayerView: View {
     }
 }
 
+/// The time bar between the times, on Home and on the media page.
+struct SongTime: View {
+    let track: NowPlaying
+    let seek: (TimeInterval) -> Void
+    /// Where the bar is being dragged to.
+    @State private var dragPosition: TimeInterval?
+
+    // Moves once a second, and only while the island is expanded and playing.
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { timeline in
+            let position = dragPosition ?? track.position(at: max(timeline.date, track.readAt))
+            HStack(spacing: 8) {
+                Text(NowPlaying.clock(position)).fixedSize()
+                TimeBar(track: track, position: position, dragPosition: $dragPosition, hasStraightEnd: true, seek: seek)
+                Text(track.duration > 0 ? NowPlaying.clock(track.duration) : "").fixedSize()
+            }
+            .font(.detail.monospacedDigit()).foregroundStyle(.description)
+        }
+    }
+}
+
 /// Shows and changes where a song is.
 struct TimeBar: View {
     let track: NowPlaying
@@ -83,8 +104,6 @@ struct TimeBar: View {
     /// Where the bar is being dragged to.
     @Binding var dragPosition: TimeInterval?
     var trackOpacity = 0.18
-    var tint = Color.primary.opacity(0.85)
-    var showsKnob = false
     /// The filled part ends in a straight line instead of a round one.
     var hasStraightEnd = false
     let seek: (TimeInterval) -> Void
@@ -93,16 +112,9 @@ struct TimeBar: View {
         GeometryReader { bar in
             let filled = track.duration > 0 ? bar.size.width * position / track.duration : 0
             Capsule().fill(.primary.opacity(trackOpacity))
-                .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: hasStraightEnd ? 0 : 5).fill(tint).frame(width: filled) }
+                .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: hasStraightEnd ? 0 : 5).fill(Color.primary.opacity(0.85)).frame(width: filled) }
                 .clipShape(.capsule)
                 .frame(height: dragPosition == nil ? 6 : 10)
-                .overlay(alignment: .leading) {
-                    if showsKnob {
-                        Capsule().fill(.white).frame(width: 20, height: 13)
-                            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-                            .offset(x: min(max(0, filled - 10), max(0, bar.size.width - 20)))
-                    }
-                }
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .gesture(scrub(width: bar.size.width))

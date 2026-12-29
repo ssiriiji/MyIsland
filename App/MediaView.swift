@@ -8,10 +8,8 @@ struct MediaView: View {
     /// Off where something else draws the cover in the same place.
     var showsCover = true
     @AppStorage(SettingsKey.coverGlow) private var glowStrength = CoverGlow.standard
-    @Environment(\.islandAccent) private var tint
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isOnGlass) private var isOnGlass
-    @State private var dragPosition: TimeInterval?
 
     var body: some View {
         if let track = model.track {
@@ -31,7 +29,7 @@ struct MediaView: View {
                         LyricsView(track: track, lines: model.lyrics).transition(.opacity)
                         Spacer(minLength: 4)
                     }
-                    time(track)
+                    SongTime(track: track, seek: model.onSeek)
                     Spacer(minLength: 4)
                     controls(track)
                 }
@@ -60,25 +58,6 @@ struct MediaView: View {
             }
             Spacer(minLength: 12)
             SoundBars(color: model.accent, isPlaying: track.isPlaying)
-        }
-    }
-
-    // Moves once a second, and only while the island is expanded and playing.
-    private func time(_ track: NowPlaying) -> some View {
-        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { timeline in
-            let position = dragPosition ?? track.position(at: max(timeline.date, track.readAt))
-            VStack(spacing: 0) {
-                TimeBar(track: track, position: position, dragPosition: $dragPosition, tint: tint.opacity(0.85),
-                        showsKnob: true, seek: model.onSeek)
-                HStack {
-                    Text(NowPlaying.clock(position))
-                    Spacer()
-                    Text(track.duration > 0 ? NowPlaying.clock(track.duration) : "")
-                }
-                .font(.detail)
-                .monospacedDigit()
-                .foregroundStyle(.description)
-            }
         }
     }
 
