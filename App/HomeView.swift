@@ -80,6 +80,8 @@ private struct SongTile: View {
     let model: IslandModel
     let track: NowPlaying
     let showsCover: Bool
+    /// Where the time bar is being dragged to.
+    @State private var dragPosition: TimeInterval?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -92,6 +94,7 @@ private struct SongTile: View {
                 .lineLimit(1)
             }
             Spacer(minLength: 0)
+            if track.duration > 0 { time } // A stream has no length to move in.
             HStack(spacing: 0) {
                 button("backward.fill", "เพลงก่อนหน้า", .previous)
                 button(track.isPlaying ? "pause.fill" : "play.fill", track.isPlaying ? "หยุด" : "เล่น", .playPause, isMain: true)
@@ -99,6 +102,19 @@ private struct SongTile: View {
             }
         }
         .homeTile()
+    }
+
+    // Moves once a second, and only while the island is expanded and playing.
+    private var time: some View {
+        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { timeline in
+            let position = dragPosition ?? track.position(at: max(timeline.date, track.readAt))
+            HStack(spacing: 8) {
+                Text(NowPlaying.clock(position)).fixedSize()
+                TimeBar(track: track, position: position, dragPosition: $dragPosition, hasStraightEnd: true, seek: model.onSeek)
+                Text(NowPlaying.clock(track.duration)).fixedSize()
+            }
+            .font(.detail.monospacedDigit()).foregroundStyle(.description)
+        }
     }
 
     private func button(_ symbol: String, _ label: String, _ command: MusicScripts.Command, isMain: Bool = false) -> some View {

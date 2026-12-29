@@ -85,13 +85,16 @@ struct TimeBar: View {
     var trackOpacity = 0.18
     var tint = Color.primary.opacity(0.85)
     var showsKnob = false
+    /// The filled part ends in a straight line instead of a round one.
+    var hasStraightEnd = false
     let seek: (TimeInterval) -> Void
 
     var body: some View {
         GeometryReader { bar in
             let filled = track.duration > 0 ? bar.size.width * position / track.duration : 0
             Capsule().fill(.primary.opacity(trackOpacity))
-                .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: filled) }
+                .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: hasStraightEnd ? 0 : 5).fill(tint).frame(width: filled) }
+                .clipShape(.capsule)
                 .frame(height: dragPosition == nil ? 6 : 10)
                 .overlay(alignment: .leading) {
                     if showsKnob {
