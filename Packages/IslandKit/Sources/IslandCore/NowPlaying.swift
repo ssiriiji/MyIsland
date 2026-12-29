@@ -20,14 +20,16 @@ public struct NowPlaying: Equatable, Sendable {
     public let artworkURL: URL?
     /// Nil when the app cannot mark favorites.
     public let isFavorite: Bool?
+    /// Nil when the app can't play what is on in random order.
+    public private(set) var isShuffling: Bool?
     /// When `position` was read.
     public private(set) var readAt: Date
 
-    /// Reads "state, id, title, artist, duration, position, artwork address, favorite". Nil when nothing is loaded.
+    /// Reads "state, id, title, artist, duration, position, artwork address, favorite, shuffling". The last may be left out. Nil when nothing is loaded.
     public init?(reply: String, app: MusicApp, readAt: Date) {
         let fields = reply.trimmingCharacters(in: .newlines)
             .split(separator: Self.separator, omittingEmptySubsequences: false).map(String.init)
-        guard fields.count == 8, !fields[2].isEmpty else { return nil }
+        guard (8...9).contains(fields.count), !fields[2].isEmpty else { return nil }
         // Some regions write decimals with a comma.
         func number(_ text: String) -> Double { Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0 }
         self.app = app
@@ -40,6 +42,7 @@ public struct NowPlaying: Equatable, Sendable {
         position = number(fields[5])
         artworkURL = URL(string: fields[6])
         isFavorite = Bool(fields[7])
+        isShuffling = fields.count > 8 ? Bool(fields[8]) : nil
         self.readAt = readAt
     }
 
@@ -54,6 +57,13 @@ public struct NowPlaying: Equatable, Sendable {
         var copy = self
         copy.position = min(max(0, position), duration)
         copy.readAt = date
+        return copy
+    }
+
+    /// The same track after random order was switched.
+    public func shuffled(_ on: Bool) -> NowPlaying {
+        var copy = self
+        copy.isShuffling = on
         return copy
     }
 

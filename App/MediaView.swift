@@ -61,39 +61,41 @@ struct MediaView: View {
         }
     }
 
+    /// What belongs to the song on the left, playing in the middle and the volume on the right.
+    /// The sides are equally wide, so playing stays in the middle whatever they hold.
     private func controls(_ track: NowPlaying) -> some View {
         HStack(spacing: 12) {
-            if let isFavorite = track.isFavorite {
-                button(isFavorite ? "heart.fill" : "heart", isFavorite ? "เลิกชอบเพลงนี้" : "ชอบเพลงนี้", model.onFavorite)
-                    .foregroundStyle(isFavorite && !isOnGlass ? Color.pink : .primary) // Red is too faint on glass, and the filled heart says enough.
-            }
-            button("backward.end.fill", "เพลงก่อนหน้า") { model.onMusicCommand(.previous) }
-            Button { model.onMusicCommand(.playPause) } label: {
-                Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3.weight(.bold))
-                    .contentTransition(.symbolEffect(.replace.offUp))
-                    .foregroundStyle(colorScheme == .light ? .white : .black)
-                    .frame(width: 34, height: 34)
-                    .background(.primary, in: .circle)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(track.isPlaying ? "หยุด" : "เล่น")
-            button("forward.end.fill", "เพลงถัดไป") { model.onMusicCommand(.next) }
-            Spacer(minLength: 8)
-            if !model.lyrics.isEmpty {
-                Button { model.showsLyrics.toggle() } label: {
-                    HStack(spacing: 4) {
-                        SwitchMark(symbol: model.showsLyrics ? "quote.bubble.fill" : "quote.bubble", isOn: model.showsLyrics, size: 22, font: .subheadline)
-                        Text("เนื้อเพลง").font(.detail).fixedSize()
-                    }
-                    .frame(height: 24)
-                    .contentShape(.rect)
+            HStack(spacing: 8) {
+                if let isFavorite = track.isFavorite {
+                    button(isFavorite ? "heart.fill" : "heart", "ชอบเพลงนี้", model.onFavorite)
+                        .foregroundStyle(isFavorite && !isOnGlass ? Color.pink : .primary) // Red is too faint on glass, and the filled heart says enough.
+                        .accessibilityAddTraits(isFavorite ? .isSelected : [])
                 }
-                .buttonStyle(.island)
-                .accessibilityAddTraits(model.showsLyrics ? .isSelected : [])
+                if let isShuffling = track.isShuffling { toggle("shuffle", "เล่นแบบสุ่ม", isShuffling, model.onShuffle) }
+                if !model.lyrics.isEmpty {
+                    toggle(model.showsLyrics ? "quote.bubble.fill" : "quote.bubble", "เนื้อเพลง", model.showsLyrics) { model.showsLyrics.toggle() }
+                }
             }
-            if let volume = model.volume { VolumeControl(volume: volume, set: model.onVolume, mute: model.onMute) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 16) {
+                button("backward.fill", "เพลงก่อนหน้า") { model.onMusicCommand(.previous) }
+                Button { model.onMusicCommand(.playPause) } label: {
+                    Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.title3.weight(.bold))
+                        .contentTransition(.symbolEffect(.replace.offUp))
+                        .foregroundStyle(colorScheme == .light ? .white : .black)
+                        .frame(width: 36, height: 36)
+                        .background(.primary, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(track.isPlaying ? "หยุด" : "เล่น")
+                button("forward.fill", "เพลงถัดไป") { model.onMusicCommand(.next) }
+            }
+            Group {
+                if let volume = model.volume { VolumeControl(volume: volume, set: model.onVolume, mute: model.onMute) } else { Color.clear.frame(height: 1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -107,6 +109,18 @@ struct MediaView: View {
         .buttonStyle(.press)
         .help(label)
         .accessibilityLabel(label)
+    }
+
+    private func toggle(_ symbol: String, _ label: String, _ isOn: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SwitchMark(symbol: symbol, isOn: isOn, size: 24, font: .callout.weight(.medium), hasPlate: false)
+                .frame(width: 28, height: 28) // Easier to hit than it looks.
+                .contentShape(.rect)
+        }
+        .buttonStyle(.island)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

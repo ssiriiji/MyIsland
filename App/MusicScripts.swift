@@ -13,6 +13,8 @@ enum MusicScripts {
         let (id, artwork) = app == .spotify ? ("id", "artwork url of t") : ("persistent ID", "\"\"")
         // Spotify can't mark favorites. Streams in Apple Music may refuse too.
         let favorite = app == .spotify ? "" : "try\nset v to (favorited of t) as text\nend try"
+        // Spotify can't shuffle everything, such as a podcast.
+        let shuffle = app == .spotify ? "if shuffling enabled then set r to shuffling as text" : "set r to shuffle enabled as text"
         return wrap(app, """
             if player state is stopped then return ""
             set s to "paused"
@@ -20,7 +22,11 @@ enum MusicScripts {
             set t to current track
             set v to ""
             \(favorite)
-            set f to {s, \(id) of t, name of t, artist of t, (duration of t) as text, (player position) as text, \(artwork), v}
+            set r to ""
+            try
+            \(shuffle)
+            end try
+            set f to {s, \(id) of t, name of t, artist of t, (duration of t) as text, (player position) as text, \(artwork), v, r}
             set AppleScript's text item delimiters to character id 31
             return f as text
             """)
@@ -32,6 +38,10 @@ enum MusicScripts {
 
     static func setFavorite(_ on: Bool) -> String {
         wrap(.appleMusic, "set favorited of current track to \(on)")
+    }
+
+    static func setShuffling(_ on: Bool, _ app: MusicApp) -> String {
+        wrap(app, "set \(app == .spotify ? "shuffling" : "shuffle enabled") to \(on)")
     }
 
     static func seek(to seconds: TimeInterval, _ app: MusicApp) -> String {

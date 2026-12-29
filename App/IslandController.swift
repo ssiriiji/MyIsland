@@ -91,6 +91,7 @@ final class IslandController {
         model.onVolume = { [weak self] in self?.volume.set($0) }
         model.onMute = { [weak self] in self?.volume.toggleMute() }
         model.onFavorite = { [weak self] in self?.music.toggleFavorite() }
+        model.onShuffle = { [weak self] in self?.music.toggleShuffle() }
         model.onHoldChange = { [weak self] in self?.holdChanged() }
         model.onMusicCommand = { [weak self] in self?.music.send($0) }
         model.onSeek = { [weak self] in self?.music.seek(to: $0) }

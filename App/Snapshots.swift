@@ -43,7 +43,7 @@ enum Snapshots {
         model.state = .expanded
         model.page = page
         if page == .timer { model.timer.start(minutes: 25) }
-        model.track = NowPlaying(reply: ["playing", "1", "เพลงตัวอย่างยามค่ำคืน", "ศิลปินทดสอบ", "208", "73", "", "true"]
+        model.track = NowPlaying(reply: ["playing", "1", "เพลงตัวอย่างยามค่ำคืน", "ศิลปินทดสอบ", "208", "73", "", "true", "true"]
             .joined(separator: "\u{1F}"), app: .appleMusic, readAt: .now)
         model.power = PowerStatus(percent: 82, isPluggedIn: page == .files, isCharging: false)
         model.weather = Weather(temperature: 21, code: 2, isDay: false, high: 28, low: 19)

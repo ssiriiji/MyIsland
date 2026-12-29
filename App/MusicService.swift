@@ -69,6 +69,20 @@ final class MusicService {
         }
     }
 
+    func toggleShuffle() {
+        guard let track = current, let isShuffling = track.isShuffling else { return }
+        // Shows at once, and an older reading must not undo it.
+        refreshTasks[track.app]?.cancel()
+        let changed = track.shuffled(!isShuffling)
+        current = changed
+        onChange?(changed, artwork)
+        Task { [weak self] in
+            _ = await MusicScripts.run(MusicScripts.setShuffling(!isShuffling, track.app))
+            try? await Task.sleep(for: .milliseconds(400)) // The app needs a moment to report it.
+            self?.refresh(track.app)
+        }
+    }
+
     func seek(to seconds: TimeInterval) {
         guard let track = current, track.duration > 0 else { return }
         // Show the new point at once. An older reading must not undo it.

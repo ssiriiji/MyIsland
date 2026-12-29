@@ -116,6 +116,7 @@ final class IslandModel {
     @ObservationIgnored var onMusicCommand: (MusicScripts.Command) -> Void = { _ in }
     @ObservationIgnored var onSeek: (TimeInterval) -> Void = { _ in }
     @ObservationIgnored var onFavorite: () -> Void = {}
+    @ObservationIgnored var onShuffle: () -> Void = {}
     @ObservationIgnored var onVolume: (Double) -> Void = { _ in }
     @ObservationIgnored var onMute: () -> Void = {}
 

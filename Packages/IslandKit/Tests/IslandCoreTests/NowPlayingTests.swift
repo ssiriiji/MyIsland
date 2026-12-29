@@ -20,6 +20,19 @@ private func track(_ app: MusicApp, _ state: String, duration: String = "200", p
     #expect(NowPlaying(reply: "\n", app: .spotify, readAt: start) == nil)
 }
 
+@Test func readsAndSwitchesShuffle() throws {
+    func shuffling(_ text: String) -> Bool? {
+        NowPlaying(reply: ["playing", "1", "a", "b", "200", "10", "", "", text].joined(separator: "\u{1F}"), app: .spotify, readAt: start)?.isShuffling
+    }
+    #expect(shuffling("true") == true)
+    #expect(shuffling("false") == false)
+    #expect(shuffling("") == nil)
+    let old = try #require(track(.spotify, "playing"))
+    #expect(old.isShuffling == nil)
+    #expect(old.shuffled(true).isShuffling == true)
+    #expect(old.shuffled(true).position == old.position)
+}
+
 @Test func positionMovesOnlyWhilePlayingAndStopsAtTheEnd() throws {
     let playing = try #require(track(.appleMusic, "playing"))
     #expect(playing.position(at: start + 5) == 15)
