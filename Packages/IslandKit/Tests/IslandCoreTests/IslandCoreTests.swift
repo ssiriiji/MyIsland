@@ -84,3 +84,11 @@ private func notice(id: String, priority: Int) -> IslandNotice {
     #expect(geometry.collapsedFrame == CGRect(x: 2340, y: 948, width: 180, height: 32))
     #expect(geometry.noticeFrame == CGRect(x: 2300, y: 914, width: 260, height: 66))
 }
+
+@Test func opensOnlyAtTheUpperHalf() {
+    let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 38,
+                                 leftArea: CGRect(x: 0, y: 944, width: 663, height: 38), rightArea: CGRect(x: 849, y: 944, width: 663, height: 38))
+    let area = geometry.openingArea(showsWings: false)
+    #expect(area == CGRect(x: 663, y: 963, width: 186, height: 19))
+    #expect(geometry.openingArea(showsWings: true).width == 186 + 2 * NotchGeometry.wingWidth)
+}

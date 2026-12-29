@@ -20,12 +20,14 @@ struct LiquidGlass: View {
         let isSolid = reducesTransparency || contrast == .increased
         ZStack {
             // Always there, so it grows with the shape. One that is added later starts at its full size.
-            Color.clear.glassEffect(isCollapsed ? .identity : .regular, in: shape)
+            Color.clear.glassEffect(isCollapsed ? .identity : .regular, in: shape.unflared)
             // One even dark layer, so text is as readable at the bottom as at the top.
             shape.fill(.black.opacity(isCollapsed ? 1 : isSolid ? 0.88 : min(max(shade, Self.shades.lowerBound), Self.shades.upperBound)))
             // Fades out toward the top, where the panel meets the screen's edge.
-            shape.stroke(LitEdge.light, lineWidth: 1)
-                .mask(LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center))
+            // Gradients seen through a line, which the GPU draws. A line drawn with a gradient would be made anew for every size.
+            LitEdge.light
+                .mask { LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .center) }
+                .mask { shape.unflared.stroke(.white, lineWidth: 1) }
                 .opacity(isCollapsed ? 0 : 1)
         }
         .environment(\.colorScheme, .dark)
@@ -66,7 +68,7 @@ struct TravelingCover: View {
         let notch = model.collapsedSize.height
         let page = notch + ExpandedLayout.tabsHeight + ExpandedLayout.gap
         guard model.state == .expanded else {
-            let isShown = model.state == .collapsed && model.showsMusicWings && model.wingAgent == nil && model.wingTimerEnd == nil
+            let isShown = model.state == .collapsed && model.wing == .music
             return Place(x: 13, y: (notch - 22) / 2, size: 22, radius: 6, isVisible: isShown)
         }
         let isFree = model.dropZone == nil && model.track != nil

@@ -89,6 +89,9 @@ final class IslandHostingView: NSHostingView<IslandView> {
 /// Reports the pointer entering and leaving, even though the app is never active.
 final class HoverView: NSView {
     var onHover: ((Bool) -> Void)?
+    var onClick: (() -> Void)?
+    /// The empty room around the open island, where the pointer is already outside.
+    var margin: CGFloat = 0 { didSet { if margin != oldValue { updateTrackingAreas() } } }
     /// Files from another app are over the island, or have left it.
     var onFileDrag: ((DropZone?) -> Void)?
     var onFileDrop: (([URL], DropZone) -> Void)?
@@ -131,14 +134,22 @@ final class HoverView: NSView {
         return [.generic, .copy, .link].first { offered.contains($0) } ?? []
     }
 
+    // AppKit would wait for some other event before it follows the pointer in the new size.
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        updateTrackingAreas()
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero,
-                                       options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                       owner: self))
+        // The island touches the top edge, so there is no margin there.
+        let island = CGRect(x: margin, y: margin, width: max(bounds.width - 2 * margin, 0), height: max(bounds.height - margin, 0))
+        addTrackingArea(NSTrackingArea(rect: island, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onClick?() }
     override func mouseEntered(with event: NSEvent) { onHover?(true) }
     override func mouseExited(with event: NSEvent) { onHover?(false) }
 }

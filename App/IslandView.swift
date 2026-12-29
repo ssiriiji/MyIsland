@@ -3,6 +3,7 @@ import SwiftUI
 
 struct IslandView: View {
     let model: IslandModel
+    @AppStorage(SettingsKey.pets) private var showsPets = true
     @AppStorage(SettingsKey.theme) private var theme = Theme.glass
     @AppStorage(SettingsKey.accent) private var accent = AccentChoice.theme
 
@@ -79,7 +80,9 @@ struct IslandView: View {
             return (collapsed, 0, 10)
         case .notice:
             let extra = NotchGeometry.noticeExtraSize
-            return (CGSize(width: collapsed.width + extra.width, height: collapsed.height + extra.height), 12, 22)
+            // Glass has straight sides, as when it is open, and is narrower by the flares it leaves out.
+            let flare: CGFloat = isLiquid ? 0 : 12
+            return (CGSize(width: collapsed.width + extra.width - 2 * (12 - flare), height: collapsed.height + extra.height), flare, 22)
         case .expanded:
             // Straight up into the screen's edge, without a flare.
             return (model.expandedSize, 0, Theme.panelRadius)
@@ -89,40 +92,46 @@ struct IslandView: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .collapsed:
-            if let end = model.wingTimerEnd {
-                HStack {
-                    Image(systemName: "timer").font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Text(timerInterval: min(.now, end)...end, countsDown: true)
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: NotchGeometry.wingWidth - 8, alignment: .trailing)
+            Group {
+                switch model.wing {
+                case .timer(let end):
+                    clock("timer", Text(timerInterval: min(.now, end)...end, countsDown: true))
+                case .recording(let since):
+                    clock("record.circle", Text(since, style: .timer), color: .red)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("กำลังอัดหรือแชร์หน้าจอ")
+                case .agent(let agent):
+                    HStack {
+                        if showsPets {
+                            PetView(pet: model.pets[agent.id], status: agent.status).padding(.leading, -6)
+                        } else {
+                            Image(systemName: agent.status == .waiting ? "hand.raised.fill" : "terminal.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        Spacer()
+                        Circle().fill(agent.status.color).frame(width: 9, height: 9)
+                    }
+                    .padding(.horizontal, 17)
+                    .accessibilityLabel("\(agent.agent.name) \(agent.status.label)")
+                case .music:
+                    HStack {
+                        CoverView(artwork: model.artwork, size: 22, cornerRadius: 6).opacity(isLiquid ? 0 : 1)
+                        Spacer()
+                        SoundBars(color: model.accent, isPlaying: true)
+                    }
+                    .padding(.horizontal, 13)
+                case .microphone:
+                    HStack {
+                        Image(systemName: "mic.fill").font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Circle().fill(.orange).frame(width: 9, height: 9)
+                    }
+                    .padding(.horizontal, 17)
+                    .accessibilityLabel("มีแอปใช้ไมค์อยู่")
+                case nil: EmptyView()
                 }
-                .padding(.leading, 14)
-                .padding(.trailing, 9)
-                .transition(transition)
-            } else if let agent = model.wingAgent {
-                HStack {
-                    Image(systemName: agent.status == .waiting ? "hand.raised.fill" : "terminal.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Circle().fill(agent.status.color).frame(width: 9, height: 9)
-                }
-                .padding(.horizontal, 17)
-                .transition(transition)
-                .accessibilityLabel("\(agent.agent.name) \(agent.status.label)")
-            } else if model.showsWings {
-                HStack {
-                    CoverView(artwork: model.artwork, size: 22, cornerRadius: 6).opacity(isLiquid ? 0 : 1)
-                    Spacer()
-                    SoundBars(color: model.accent, isPlaying: true)
-                }
-                .padding(.horizontal, 13)
-                .transition(transition)
             }
+            .transition(transition)
         case .notice(let notice):
             HStack(spacing: 8) {
                 Image(systemName: notice.symbol).foregroundStyle(Self.tint(for: notice.symbol))
@@ -150,11 +159,28 @@ struct IslandView: View {
         }
     }
 
+    /// A symbol on the left and a running time on the right of the notch.
+    private func clock(_ symbol: String, _ time: Text, color: Color = .primary) -> some View {
+        HStack {
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+            Spacer()
+            time
+                .font(.system(size: 11, weight: .semibold))
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .multilineTextAlignment(.trailing)
+                .frame(width: NotchGeometry.wingWidth - 8, alignment: .trailing)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 9)
+    }
+
     static func tint(for symbol: String) -> Color {
         switch symbol {
-        case "hand.raised.fill", "exclamationmark.triangle.fill", "gauge.with.dots.needle.67percent": .orange
+        case "hand.raised.fill", "exclamationmark.triangle.fill", "gauge.with.dots.needle.67percent", "mic.fill": .orange
         case "checkmark.circle.fill", "battery.100percent.bolt": .green
-        case "battery.0percent", "battery.25percent": .red
+        case "battery.0percent", "battery.25percent", "record.circle": .red
         default: .primary
         }
     }
@@ -171,7 +197,8 @@ struct IslandView: View {
                 case .shelf: ShelfView(store: model.shelf)
                 case .clipboard: ClipboardView(model: model)
                 case .timer: TimerView(timer: model.timer, keepAwake: model.keepAwake)
-                case .agents: AgentsView(sessions: model.agents, usage: model.usage)
+                case .mirror: MirrorView()
+                case .agents: AgentsView(sessions: model.agents, pets: showsPets ? model.pets : nil, usage: model.usage)
                 }
             }
             .padding(.horizontal, ExpandedLayout.margin)
@@ -221,6 +248,25 @@ struct IslandShape: Shape {
     /// Nearly the same outline, for cutting content off. The GPU can do this one, so it is cheap while the size changes.
     var bounds: UnevenRoundedRectangle {
         UnevenRoundedRectangle(bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, style: .continuous)
+    }
+
+    /// Without the flare. The system draws glass in a plain rounded shape on the GPU, but in any other shape on the CPU for
+    /// every frame, which was a fifth of the work of opening the island.
+    var unflared: Unflared { Unflared(topRadius: topRadius, bottomRadius: bottomRadius) }
+
+    struct Unflared: Shape {
+        var topRadius: CGFloat
+        var bottomRadius: CGFloat
+
+        var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(topRadius, bottomRadius) }
+            set { (topRadius, bottomRadius) = (newValue.first, newValue.second) }
+        }
+
+        nonisolated func path(in rect: CGRect) -> Path {
+            Path(roundedRect: rect.insetBy(dx: min(max(topRadius, 0), rect.width / 2), dy: 0),
+                 cornerRadii: RectangleCornerRadii(bottomLeading: bottomRadius, bottomTrailing: bottomRadius), style: .continuous)
+        }
     }
 
     nonisolated func path(in rect: CGRect) -> Path {

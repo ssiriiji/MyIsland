@@ -6,10 +6,17 @@ enum SettingsKey {
     static let display = "displayID"
     static let roundsCorners = "roundsCorners"
     static let haptics = "haptics"
-    static let openDelay = "openDelay"
+    /// Seconds the pointer rests on the notch, 0 to open at once at its upper half, or a negative number to open with a click.
+    static let openAfter = "openAfter"
+    static let pets = "pets"
     static let battery = "battery"
     static let volume = "volume"
     static let weather = "weather"
+    static let mirror = "mirror"
+    static let mediaKeys = "mediaKeys"
+    static let microphone = "microphone"
+    static let recording = "recording"
+    static let captureNotice = "captureNotice"
     static let calendar = "calendar"
     static let music = "music"
     static let musicWings = "musicWings"
@@ -36,7 +43,7 @@ enum SettingsKey {
     static let settingsPage = "settingsPage"
 
     static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [roundsCorners: true, haptics: true, battery: true, volume: true, weather: true, calendar: true, music: true, musicWings: true, songNotice: true, showsLyrics: true, tabNames: true, files: true, shelf: true, agents: true])
+        UserDefaults.standard.register(defaults: [roundsCorners: true, haptics: true, battery: true, volume: true, weather: true, mirror: true, microphone: true, recording: true, captureNotice: true, calendar: true, music: true, musicWings: true, songNotice: true, showsLyrics: true, tabNames: true, files: true, shelf: true, agents: true, pets: true, openAfter: 0.0])
     }
 }
 
@@ -62,7 +69,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .music: "เพลง"
         case .files: "ไฟล์"
         case .clipboard: "คลิปบอร์ด"
-        case .power: "แบตเตอรี่และเสียง"
+        case .power: "แจ้งเตือนและพลังงาน"
         case .weather: "สภาพอากาศ"
         case .agents: "AI"
         case .lockScreen: "หน้าล็อกจอ"
@@ -78,7 +85,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .music: "music.note"
         case .files: "folder.fill"
         case .clipboard: "clipboard.fill"
-        case .power: "battery.100percent"
+        case .power: "bell.badge.fill"
         case .weather: "cloud.sun.fill"
         case .agents: "terminal.fill"
         case .lockScreen: "lock.fill"
@@ -103,15 +110,15 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Other words for what is on the page, for the search field.
     private var keywords: String {
         switch self {
-        case .general: "จอ รอยบาก trackpad สั่น ชี้ค้าง คีย์ลัด option space ล็อกอิน เปิดอัตโนมัติ"
+        case .general: "จอ รอยบาก trackpad สั่น ชี้ค้าง คลิก เปิดเกาะ บัง คีย์ลัด option space ล็อกอิน เปิดอัตโนมัติ"
         case .appearance: "ธีม กระจก โปร่ง liquid glass นีออน ดำ สว่าง สีเน้น มุมจอ"
-        case .layout: "แท็บ ชื่อแท็บ เรียง ซ่อน แผ่น หน้าหลัก วันที่"
+        case .layout: "แท็บ ชื่อแท็บ เรียง ซ่อน กระจก กล้อง แผ่น หน้าหลัก วันที่"
         case .music: "สื่อ apple music spotify เนื้อเพลง ปก นีออน แสง เรือง"
         case .files: "ดาวน์โหลด ภาพแคป พักไฟล์ airdrop zip"
         case .clipboard: "คัดลอก ประวัติ ปักหมุด clipboard"
-        case .power: "ประหยัดพลังงาน ชาร์จ ระดับเสียง battery volume"
+        case .power: "ประหยัดพลังงาน ชาร์จ แบตเตอรี่ ระดับเสียง ความสว่าง แสง ไมค์ อัดหน้าจอ แคป battery volume brightness"
         case .weather: "อากาศ จังหวัด เมือง อุณหภูมิ weather"
-        case .agents: "claude code codex โควตา"
+        case .agents: "claude code codex โควตา สัตว์เลี้ยง pet"
         case .lockScreen: "ล็อก lock screen ปกเพลง"
         case .about: "เวอร์ชัน ความเป็นส่วนตัว ข้อมูล"
         }

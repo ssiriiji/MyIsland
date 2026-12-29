@@ -5,6 +5,7 @@ import SwiftUI
 struct TopBar: View {
     let model: IslandModel
     @AppStorage(SettingsKey.tabNames) private var showsNames = true
+    @AppStorage(SettingsKey.mirror) private var showsMirror = true
     @Environment(\.islandAccent) private var tint
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Namespace private var tabs
@@ -32,7 +33,7 @@ struct TopBar: View {
             HStack(spacing: 4) {
                 HStack(spacing: 4) { ForEach(model.pages, id: \.self, content: tab) }
                     .background {
-                        // One pill that follows the chosen tab. The timer has no tab.
+                        // One pill that follows the chosen tab. The timer and the mirror have no tab.
                         if model.pages.contains(model.visiblePage) {
                             Capsule().fill(tint.opacity(Theme.chosenFill)).matchedGeometryEffect(id: model.visiblePage, in: tabs, isSource: false)
                         }
@@ -40,6 +41,7 @@ struct TopBar: View {
                     .animation(reducesMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: model.visiblePage)
                 Spacer(minLength: 4)
                 icon("timer", "จับเวลา", isOn: model.timer.countdown.isActive, isChosen: model.visiblePage == .timer) { model.page = .timer }
+                if showsMirror { icon("web.camera", "กระจก", isOn: false, isChosen: model.visiblePage == .mirror) { model.page = model.page == .mirror ? .home : .mirror } }
                 // Only a reminder while it is on. The switch is on Home and beside the timer.
                 if model.keepAwake.isOn {
                     icon("cup.and.saucer.fill", "ปิดไม่ให้หลับ", isOn: true) { model.keepAwake.isOn = false }

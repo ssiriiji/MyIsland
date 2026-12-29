@@ -2,7 +2,7 @@ import IslandCore
 import SwiftUI
 
 enum IslandPage: String, CaseIterable {
-    case media, home, files, shelf, clipboard, agents, timer
+    case media, home, files, shelf, clipboard, agents, timer, mirror
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum IslandPage: String, CaseIterable {
         case .clipboard: "คลิปบอร์ด"
         case .agents: "AI"
         case .timer: "จับเวลา"
+        case .mirror: "กระจก"
         }
     }
 
@@ -25,8 +26,23 @@ enum IslandPage: String, CaseIterable {
         case .clipboard: "clipboard"
         case .agents: "terminal"
         case .timer: "timer"
+        case .mirror: "web.camera"
         }
     }
+}
+
+extension IslandPage {
+    /// Opened with an icon on the right instead of a named tab.
+    var hasIcon: Bool { self == .timer || self == .mirror }
+}
+
+/// What sits beside the notch while the island is closed.
+enum Wing: Equatable {
+    case agent(AgentSession)
+    case recording(since: Date)
+    case timer(end: Date)
+    case music
+    case microphone
 }
 
 /// Where a file dragged over the island would go.
@@ -53,7 +69,8 @@ final class IslandModel {
     var isShelfOn = false
     var isClipboardOn = false
     var isAgentsOn = false
-    var agents: [AgentSession] = []
+    var agents: [AgentSession] = [] { didSet { pets.update(agents.map(\.id)) } }
+    private(set) var pets = PetHouse()
     var usage = AgentUsage.Summary()
     /// Set while a file from another app is dragged over the island.
     var dropZone: DropZone?
@@ -65,6 +82,9 @@ final class IslandModel {
     var agenda: Agenda?
     /// Nil when the output has no volume of its own or the feature is off.
     var volume: VolumeStatus?
+    /// When the screen began to be recorded or shared.
+    var recordingSince: Date?
+    var isMicrophoneUsed = false
     var track: NowPlaying?
     var artwork: NSImage?
     var accent = RGB.white
@@ -99,18 +119,20 @@ final class IslandModel {
     @ObservationIgnored var onVolume: (Double) -> Void = { _ in }
     @ObservationIgnored var onMute: () -> Void = {}
 
-    /// The session worth showing beside the notch. One that waits for an answer comes before music.
-    var wingAgent: AgentSession? {
-        guard let first = agents.first, first.status != .done else { return nil }
-        return first.status == .waiting || !showsMusicWings ? first : nil
+    /// The most important thing beside the notch.
+    var wing: Wing? {
+        let agent = agents.first.flatMap { $0.status == .done ? nil : $0 }
+        if let agent, agent.status == .waiting { return .agent(agent) }
+        if let recordingSince { return .recording(since: recordingSince) }
+        if let end = timer.countdown.endsAt { return .timer(end: end) }
+        if showsMusicWings { return .music }
+        if let agent { return .agent(agent) }
+        return isMicrophoneUsed ? .microphone : nil
     }
 
-    /// The time left beside the notch. Only a session that waits for an answer comes first.
-    var wingTimerEnd: Date? { wingAgent?.status == .waiting ? nil : timer.countdown.endsAt }
+    var showsWings: Bool { wing != nil }
 
-    var showsWings: Bool { showsMusicWings || wingAgent != nil || wingTimerEnd != nil }
-
-    /// The named tabs. The timer has an icon on the right instead.
+    /// The named tabs.
     var pages: [IslandPage] {
         tabs.items.filter { page in
             guard page == .home || tabs.shows(page) else { return false } // Home is where a missing page falls back to.
@@ -119,7 +141,7 @@ final class IslandModel {
             case .home: true
             case .files: isFilesOn
             case .shelf: isShelfOn
-            case .timer: false
+            case .timer, .mirror: false
             case .clipboard: isClipboardOn
             case .agents: isAgentsOn
             }
@@ -127,7 +149,7 @@ final class IslandModel {
     }
 
     /// The page to show, even when the chosen one was just turned off.
-    var visiblePage: IslandPage { page == .timer || pages.contains(page) ? page : .home }
+    var visiblePage: IslandPage { page.hasIcon || pages.contains(page) ? page : .home }
 
     var layout: ExpandedLayout {
         switch visiblePage {
@@ -138,6 +160,7 @@ final class IslandModel {
         case .clipboard: .clipboard
         case .agents: agents.isEmpty ? .agentsIdle : .agents
         case .timer: .timer
+        case .mirror: .mirror
         }
     }
 

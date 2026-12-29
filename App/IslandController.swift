@@ -12,6 +12,11 @@ final class IslandController {
     private let volume = VolumeMonitor()
     private let weather = WeatherService()
     private let calendar = CalendarService()
+    private let activity = ActivityMonitor()
+    private let mediaKeys = MediaKeys()
+    private var captures: CaptureQuery?
+    /// Captures that were there before, so only new ones are announced.
+    private var knownCaptures: Set<URL>?
     private let music = MusicService()
     private let agents = AgentMonitor()
     private lazy var hotKey = HotKey { [weak self] in self?.toggle() }
@@ -30,6 +35,7 @@ final class IslandController {
     private var collapseTask: Task<Void, Never>?
     private var shrinkTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
+    private var mouseMonitor: Any?
 
     init() {
         let host = IslandHostingView(rootView: IslandView(model: model))
@@ -40,6 +46,7 @@ final class IslandController {
         container.addSubview(host)
         panel.contentView = container
         container.onHover = { [weak self] in self?.hoverChanged($0) }
+        container.onClick = { [weak self] in self?.clicked() }
         container.onFileDrag = { [weak self] in self?.fileDragChanged($0) }
         container.onFileDrop = { [weak self] files, zone in
             guard let self else { return }
@@ -100,6 +107,19 @@ final class IslandController {
         weather.onChange = { [weak self] in self?.model.weather = $0 }
         calendar.onChange = { [weak self] in if self?.model.agenda != $0 { self?.model.agenda = $0 } }
         model.onDateAppeared = { [weak self] in self?.calendar.dateAppeared() }
+        activity.onMicrophone = { [weak self] app in
+            guard let self else { return }
+            self.model.isMicrophoneUsed = app != nil
+            guard let app else { return }
+            self.post(IslandNotice(id: "microphone", priority: 4, text: app.isEmpty ? "มีแอปใช้ไมค์" : "\(app) ใช้ไมค์", symbol: "mic.fill"))
+        }
+        activity.onRecording = { [weak self] since in
+            guard let self else { return }
+            self.model.recordingSince = since
+            self.post(IslandNotice(id: "recording", priority: 5, text: since == nil ? "หยุดอัดหน้าจอแล้ว" : "กำลังอัดหรือแชร์หน้าจอ",
+                                   symbol: since == nil ? "checkmark.circle.fill" : "record.circle"))
+        }
+        mediaKeys.onKey = { [weak self] in self?.mediaKeyPressed($0, isFine: $1) ?? false }
         Energy.shared.onChange = { [weak self] in self?.model.clipboard.pace() }
         updateFeatures()
         followLayout()
@@ -189,7 +209,45 @@ final class IslandController {
         if model.isAgentsOn { agents.start() } else { agents.stop() }
         let city = City(stored: UserDefaults.standard.string(forKey: SettingsKey.city) ?? "")
         weather.use(city, isOn: UserDefaults.standard.bool(forKey: SettingsKey.weather))
+        activity.use(microphone: UserDefaults.standard.bool(forKey: SettingsKey.microphone), screen: UserDefaults.standard.bool(forKey: SettingsKey.recording))
+        mediaKeys.isOn = UserDefaults.standard.bool(forKey: SettingsKey.mediaKeys)
+        followCaptures(UserDefaults.standard.bool(forKey: SettingsKey.captureNotice))
         calendar.use(isOn: UserDefaults.standard.bool(forKey: SettingsKey.calendar))
+    }
+
+    private func followCaptures(_ isOn: Bool) {
+        guard isOn != (captures != nil) else { return }
+        captures?.end()
+        captures = nil
+        knownCaptures = nil
+        guard isOn else { return }
+        captures = CaptureQuery { [weak self] found in
+            guard let self else { return }
+            let urls = Set(found.filter { $0.date > .distantPast }.map(\.url)) // Spotlight may learn the date a moment later.
+            // Moving or renaming an old capture isn't news.
+            if let known = self.knownCaptures, let new = found.first(where: { !known.contains($0.url) && $0.date.timeIntervalSinceNow > -24 * 3600 }) {
+                let isVideo = ["mov", "mp4"].contains(new.url.pathExtension.lowercased())
+                self.post(IslandNotice(id: "capture", priority: 6, text: isVideo ? "บันทึกวิดีโอหน้าจอแล้ว" : "แคปหน้าจอแล้ว", symbol: "checkmark.circle.fill"))
+            }
+            self.knownCaptures = (self.knownCaptures ?? []).union(urls)
+        }
+    }
+
+    /// Does what macOS would have done, and shows it even at the end of the scale.
+    private func mediaKeyPressed(_ key: MediaKey, isFine: Bool) -> Bool {
+        switch key {
+        case .volumeUp, .volumeDown, .mute:
+            guard UserDefaults.standard.bool(forKey: SettingsKey.volume), let now = volume.press(key, isFine: isFine) else { return false }
+            arbiter.dismiss(id: "brightness")
+            post(now.notice)
+        case .brightnessUp, .brightnessDown:
+            guard let level = DisplayBrightness.level else { return false }
+            let next = MediaKey.step(from: level, up: key == .brightnessUp, isFine: isFine)
+            guard DisplayBrightness.set(next) else { return false }
+            arbiter.dismiss(id: "volume")
+            post(Brightness.notice(next))
+        }
+        return true
     }
 
     private func musicChanged(_ track: NowPlaying?, _ artwork: NSImage?) {
@@ -277,20 +335,10 @@ final class IslandController {
         collapseTask?.cancel()
         collapseTask = nil
         openTask?.cancel()
-        // A dragged file opens it at once.
-        let delay = UserDefaults.standard.double(forKey: SettingsKey.openDelay)
-        if inside, delay > 0, holdsWhilePressed, model.state != .expanded {
-            openTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(delay))
-                guard !Task.isCancelled, let self, self.pointerIsInside else { return }
-                self.arbiter.setHovering(true)
-                self.render()
-            }
-            return
-        }
+        openTask = nil
         if inside {
-            arbiter.setHovering(true)
-            render()
+            // A dragged file opens it at once.
+            if model.state == .expanded || !holdsWhilePressed { open() } else { waitForRest() }
             return
         }
         collapseTask = Task { [weak self] in
@@ -305,8 +353,81 @@ final class IslandController {
         }
     }
 
+    private func open() {
+        arbiter.setHovering(true)
+        render()
+    }
+
+    /// Opens once the pointer is at the top of the notch, or rests on it, so passing just under it on the way to a browser's
+    /// address bar doesn't.
+    private func waitForRest() {
+        let delay = UserDefaults.standard.double(forKey: SettingsKey.openAfter)
+        guard delay >= 0 else { return } // It opens with a click.
+        let isInstant = delay == 0
+        if isInstant, pointerIsAtTop, NSEvent.pressedMouseButtons == 0 { return open() }
+        openTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            var rest = (place: NSEvent.mouseLocation, since: clock.now)
+            while true {
+                try? await Task.sleep(for: .milliseconds(50))
+                let place = NSEvent.mouseLocation
+                guard !Task.isCancelled, let self, self.panel.frame.insetBy(dx: 0, dy: -1).contains(place) else { return }
+                if isInstant {
+                    if self.pointerIsAtTop, NSEvent.pressedMouseButtons == 0 { return self.open() }
+                    continue
+                }
+                // A hand is never quite still. A pressed button means selecting text or moving a window.
+                if hypot(place.x - rest.place.x, place.y - rest.place.y) > 10 || !self.pointerIsInside || NSEvent.pressedMouseButtons != 0 {
+                    rest = (place, clock.now)
+                } else if clock.now - rest.since >= .seconds(delay) { return self.open() }
+            }
+        }
+    }
+
+    private var pointerIsAtTop: Bool {
+        geometry?.openingArea(showsWings: model.showsWings).insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation) ?? false
+    }
+
+    private func clicked() {
+        guard !isOpen, pointerIsInside, UserDefaults.standard.double(forKey: SettingsKey.openAfter) < 0 else { return }
+        open()
+    }
+
+    /// The island as it is seen. While a notice shows, only the part at the notch counts.
     private var pointerIsInside: Bool {
-        panel.frame.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation)
+        guard let geometry else { return false }
+        var area = geometry.panelFrame(for: isOpen ? .expanded : .collapsed, layout: model.layout, showsWings: model.showsWings)
+        if isOpen {
+            let margin = NotchGeometry.overshootMargin
+            area = CGRect(x: area.minX + margin, y: area.minY + margin, width: area.width - 2 * margin, height: area.height - margin)
+        }
+        return area.insetBy(dx: 0, dy: -1).contains(NSEvent.mouseLocation)
+    }
+
+    /// Only the open island and the notch itself take the mouse. Notices and the closing animation let clicks through to
+    /// what is under them, and the pointer is then followed from outside.
+    private func letClicksThrough(_ on: Bool) {
+        guard on != panel.ignoresMouseEvents else { return }
+        panel.ignoresMouseEvents = on
+        if on {
+            var wasInside = pointerIsInside
+            mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown]) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let isInside = self.pointerIsInside
+                    if event.type == .leftMouseDown { return self.clicked() }
+                    // A dragged file can only be dropped on a window that takes the mouse.
+                    if event.type == .leftMouseDragged, isInside { return self.letClicksThrough(false) }
+                    if isInside != wasInside { self.hoverChanged(isInside) }
+                    wasInside = isInside
+                }
+            }
+        } else {
+            if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+            mouseMonitor = nil
+            // Nothing tells that the pointer was already here.
+            if !isOpen, NSEvent.pressedMouseButtons == 0, pointerIsInside { hoverChanged(true) }
+        }
     }
 
     private func render() {
@@ -339,12 +460,15 @@ final class IslandController {
         shrinkTask?.cancel()
         let target = targetFrame(in: geometry)
         panel.setFrame(panel.frame.union(target), display: true)
+        container.margin = isOpen ? NotchGeometry.overshootMargin : 0
+        letClicksThrough(!isOpen && (model.state != .collapsed || panel.frame != target))
         guard panel.frame != target else { return }
         shrinkTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
             if Task.isCancelled { return }
             guard let self, let current = self.geometry else { return }
             self.panel.setFrame(self.targetFrame(in: current), display: true)
+            if self.model.state == .collapsed { self.letClicksThrough(false) }
         }
     }
 

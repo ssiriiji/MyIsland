@@ -79,14 +79,28 @@ final class VolumeMonitor {
         if current?.isMuted == true { write(Self.muteAddress, UInt32(0)) }
     }
 
+    /// - Returns: The volume after the key, or nil when this output has none to change.
+    func press(_ key: MediaKey, isFine: Bool) -> VolumeStatus? {
+        guard status != nil, let level = Self.read(Self.volumeAddress, of: device, Float32(0)), canSet(Self.volumeAddress) else { return nil }
+        if key == .mute {
+            guard canSet(Self.muteAddress) else { return nil }
+            toggleMute()
+        } else { set(MediaKey.step(from: Double(level), up: key == .volumeUp, isFine: isFine)) }
+        return status
+    }
+
+    private func canSet(_ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address, canSet = DarwinBoolean(false)
+        return AudioObjectHasProperty(device, &address) && AudioObjectIsPropertySettable(device, &address, &canSet) == noErr && canSet.boolValue
+    }
+
     func toggleMute() {
         if let current { write(Self.muteAddress, UInt32(current.isMuted ? 0 : 1)) }
     }
 
     private func write<T: BitwiseCopyable>(_ address: AudioObjectPropertyAddress, _ value: T) {
-        var address = address, value = value, canSet = DarwinBoolean(false)
-        guard AudioObjectHasProperty(device, &address), AudioObjectIsPropertySettable(device, &address, &canSet) == noErr,
-              canSet.boolValue else { return }
+        guard canSet(address) else { return }
+        var address = address, value = value
         AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value)
     }
 

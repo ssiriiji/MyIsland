@@ -58,6 +58,13 @@ public struct NotchGeometry: Equatable, Sendable {
         CGSize(width: size.width + 2 * overshootMargin, height: size.height + overshootMargin)
     }
 
+    /// Where the pointer opens the island at once: the upper half of the closed island. The lower half is left out, because
+    /// a pointer on its way to a browser's address bar often strays into it.
+    public func openingArea(showsWings: Bool) -> CGRect {
+        let closed = showsWings ? wingsFrame : collapsedFrame
+        return CGRect(x: closed.minX, y: closed.midY, width: closed.width, height: closed.height / 2)
+    }
+
     /// The window for a state.
     public func panelFrame(for state: IslandState, layout: ExpandedLayout = .home, showsWings: Bool = false) -> CGRect {
         switch state {

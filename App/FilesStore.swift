@@ -77,7 +77,7 @@ final class FilesStore {
 }
 
 /// A Spotlight search that reports again when a capture is added or removed.
-private final class CaptureQuery {
+final class CaptureQuery {
     private let query = NSMetadataQuery()
     private let onChange: ([RecentFile]) -> Void
     private var observers: [NSObjectProtocol] = []

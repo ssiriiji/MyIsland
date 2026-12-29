@@ -4,7 +4,7 @@ import SwiftUI
 
 struct GeneralSettings: View {
     @AppStorage(SettingsKey.display) private var displayID = DisplayChoice.automatic
-    @AppStorage(SettingsKey.openDelay) private var openDelay = 0.0
+    @AppStorage(SettingsKey.openAfter) private var openAfter = 0.0
     @AppStorage(SettingsKey.haptics) private var haptics = true
     @AppStorage(SettingsKey.hotKey) private var hotKey = false
     @State private var displays = NSScreen.screens.map(\.displayInfo)
@@ -20,10 +20,11 @@ struct GeneralSettings: View {
                     Text("จอที่เลือกไว้ (ไม่ได้เชื่อมต่อ)").tag(displayID)
                 }
             }
-            Picker("ชี้ค้างก่อนเกาะเปิด", selection: $openDelay) {
-                Text("ทันที").tag(0.0)
-                Text("0.2 วินาที").tag(0.2)
-                Text("0.5 วินาที").tag(0.5)
+            Picker("เปิดเกาะเมื่อ", selection: $openAfter) {
+                Text("ชี้ที่ครึ่งบนของรอยบากทันที").tag(0.0)
+                Text("หยุดเมาส์ที่รอยบาก 0.3 วินาที").tag(0.3)
+                Text("หยุดเมาส์ที่รอยบาก 0.6 วินาที").tag(0.6)
+                Text("คลิกที่รอยบาก").tag(-1.0)
             }
             Toggle(isOn: $hotKey) {
                 Text("กด ⌥Space เพื่อเปิดหรือปิดเกาะ")
@@ -111,6 +112,7 @@ struct LayoutSettings: View {
     @AppStorage(SettingsKey.tabNames) private var tabNames = true
     @AppStorage(SettingsKey.homeTiles) private var storedTiles = ""
     @AppStorage(SettingsKey.calendar) private var calendar = true
+    @AppStorage(SettingsKey.mirror) private var mirror = true
     @AppStorage(SettingsKey.music) private var music = true
     @AppStorage(SettingsKey.files) private var files = true
     @AppStorage(SettingsKey.shelf) private var shelf = true
@@ -119,7 +121,7 @@ struct LayoutSettings: View {
 
     var body: some View {
         let tabs = Arrangement<IslandPage>(stored: storedTabs)
-        let pages = tabs.items.filter { $0 != .timer } // The timer has an icon on the right instead.
+        let pages = tabs.items.filter { !$0.hasIcon }
         IslandPreview()
         Section("แท็บ") {
             Toggle("แสดงชื่อทุกแท็บ", isOn: $tabNames)
@@ -150,6 +152,11 @@ struct LayoutSettings: View {
             }
         }
         Section {
+            Toggle("ไอคอนกระจกกล้อง", isOn: $mirror)
+        } footer: {
+            Text("กล้องเปิดเฉพาะตอนอยู่ในหน้ากระจก ไม่บันทึกและไม่ส่งออก")
+        }
+        Section {
             Toggle("แสดงกิจกรรมจากปฏิทินในแผ่นวันที่", isOn: $calendar)
             if calendar, CalendarService.isDenied {
                 LabeledContent("ยังไม่ได้อนุญาตให้อ่านปฏิทิน") {
@@ -161,7 +168,7 @@ struct LayoutSettings: View {
         } footer: {
             Text("แสดงกิจกรรมที่กำลังจะถึงของวันนี้ ในธีม Liquid Glass อ่านจากแอปปฏิทินในเครื่องเท่านั้น ไม่บันทึกและไม่ส่งออก")
         }
-        ResetButton(keys: [SettingsKey.tabs, SettingsKey.tabNames, SettingsKey.homeTiles, SettingsKey.calendar])
+        ResetButton(keys: [SettingsKey.tabs, SettingsKey.tabNames, SettingsKey.homeTiles, SettingsKey.calendar, SettingsKey.mirror])
     }
 
     private func isOn(_ page: IslandPage) -> Bool {
@@ -171,7 +178,7 @@ struct LayoutSettings: View {
         case .shelf: shelf
         case .clipboard: clipboard
         case .agents: agents
-        case .home, .timer: true
+        case .home, .timer, .mirror: true
         }
     }
 
@@ -256,12 +263,26 @@ struct ClipboardSettings: View {
 struct PowerSettings: View {
     @AppStorage(SettingsKey.battery) private var battery = true
     @AppStorage(SettingsKey.volume) private var volume = true
+    @AppStorage(SettingsKey.microphone) private var microphone = true
+    @AppStorage(SettingsKey.recording) private var recording = true
+    @AppStorage(SettingsKey.captureNotice) private var captureNotice = true
+    @AppStorage(SettingsKey.mediaKeys) private var mediaKeys = false
     @AppStorage(SettingsKey.powerMode) private var powerMode = PowerMode.automatic
 
     var body: some View {
         Section {
             Toggle("แบตเตอรี่และการชาร์จ", isOn: $battery)
             Toggle("ระดับเสียงตอนปรับ", isOn: $volume)
+            Toggle("แอปใช้ไมค์", isOn: $microphone)
+            Toggle("กำลังอัดหรือแชร์หน้าจอ", isOn: $recording)
+            Toggle("แคปหน้าจอสำเร็จ", isOn: $captureNotice)
+        }
+        Section {
+            Toggle("ใช้เกาะแทนแถบเสียงและแสงของระบบ", isOn: $mediaKeys)
+                .onChange(of: mediaKeys) { if mediaKeys, !MediaKeys.isAllowed { MediaKeys.askForAccess() } }
+            if mediaKeys { MediaKeysAccess() }
+        } footer: {
+            Text("เกาะจะรับปุ่มเสียงและแสงแทน macOS แถบของระบบจึงไม่ขึ้นซ้ำ ต้องอนุญาตการช่วยการเข้าถึง แอปรับเฉพาะปุ่มพิเศษ ไม่เห็นสิ่งที่พิมพ์")
         }
         Section {
             Picker("การใช้พลังงานของเกาะ", selection: $powerMode) {
@@ -275,7 +296,31 @@ struct PowerSettings: View {
     }
 }
 
+/// Shown until the permission is given.
+private struct MediaKeysAccess: View {
+    @State private var isAllowed = MediaKeys.isAllowed
+
+    var body: some View {
+        Group {
+            if !isAllowed {
+                LabeledContent("ยังไม่ได้อนุญาตการช่วยการเข้าถึง") {
+                    Button("เปิดการตั้งค่าระบบ…") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                    }
+                }
+            }
+        }
+        .task {
+            while !isAllowed, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                isAllowed = MediaKeys.isAllowed
+            }
+        }
+    }
+}
+
 struct AgentSettings: View {
+    @AppStorage(SettingsKey.pets) private var pets = true
     @AppStorage(SettingsKey.agents) private var agents = true
 
     var body: some View {
@@ -284,6 +329,12 @@ struct AgentSettings: View {
         } footer: {
             Text("เก็บเฉพาะเหตุการณ์ เซสชัน ชื่อโฟลเดอร์ เวลา และโควตา ไม่เก็บข้อความที่พิมพ์หรือคำสั่ง")
         }
+        Section {
+            Toggle("สัตว์เลี้ยงบอกสถานะ", isOn: $pets)
+        } footer: {
+            Text("งานละหนึ่งตัว เดินตอนกำลังทำงาน กระโดดตอนรออนุมัติ และหลับเมื่อเสร็จ")
+        }
+        .disabled(!agents)
     }
 }
 

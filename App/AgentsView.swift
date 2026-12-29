@@ -13,6 +13,8 @@ extension AgentSession.Status {
 
 struct AgentsView: View {
     let sessions: [AgentSession]
+    /// Nil when pets are turned off.
+    let pets: PetHouse?
     let usage: AgentUsage.Summary
 
     var body: some View {
@@ -51,6 +53,7 @@ struct AgentsView: View {
 
     private func row(_ session: AgentSession) -> some View {
         HStack(spacing: 8) {
+            if let pets { PetView(pet: pets[session.id], status: session.status) }
             Circle().fill(session.status.color).frame(width: 8, height: 8)
             Text(session.project).font(.heading).lineLimit(1).truncationMode(.middle)
             Text(session.agent.name).font(.detail).foregroundStyle(.description)
