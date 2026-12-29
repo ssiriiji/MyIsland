@@ -9,6 +9,17 @@ final class MusicService {
     private var observers: [NSObjectProtocol] = []
     private var refreshTasks: [MusicApp: Task<Void, Never>] = [:]
     private var artworkTask: Task<Void, Never>?
+    /// What Spotify's library said about the current song. Its scripts don't tell.
+    private var liked: (trackID: String, isLiked: Bool, readAt: Date)?
+    private var likedTask: Task<Void, Never>?
+
+    init() {
+        SpotifyAccount.shared.onChange = { [weak self] in
+            guard let self else { return }
+            liked = nil
+            if current?.app == .spotify { refresh(.spotify) }
+        }
+    }
 
     private var apps: Set<MusicApp> = []
 
@@ -42,6 +53,7 @@ final class MusicService {
         refreshTasks.values.forEach { $0.cancel() }
         refreshTasks = [:]
         artworkTask?.cancel()
+        likedTask?.cancel()
         current = nil
         artwork = nil
         onChange?(nil, nil)
@@ -63,9 +75,38 @@ final class MusicService {
 
     func toggleFavorite() {
         guard let track = current, let isFavorite = track.isFavorite else { return }
+        if track.app == .spotify { return setLiked(!isFavorite, track.trackID) }
         Task { [weak self] in
             _ = await MusicScripts.run(MusicScripts.setFavorite(!isFavorite))
             self?.refresh(track.app)
+        }
+    }
+
+    /// Shows at once, and goes back if Spotify refuses.
+    private func setLiked(_ on: Bool, _ trackID: String) {
+        likedTask?.cancel()
+        showLiked(on, trackID)
+        likedTask = Task { [weak self] in
+            let worked = await SpotifyAccount.shared.setLiked(on, trackID)
+            if !worked, !Task.isCancelled { self?.showLiked(!on, trackID) }
+        }
+    }
+
+    private func showLiked(_ on: Bool, _ trackID: String) {
+        liked = (trackID, on, .now)
+        guard let track = current, track.app == .spotify, track.trackID == trackID, track.isFavorite != on else { return }
+        current = track.favorited(on)
+        onChange?(current, artwork)
+    }
+
+    /// Asks once per song, and again after a while in case it was liked in Spotify itself.
+    private func readLiked(_ trackID: String) {
+        guard SpotifyAccount.shared.isConnected, SpotifyLibrary.canLike(trackID) else { return }
+        if let liked, liked.trackID == trackID, Date.now.timeIntervalSince(liked.readAt) < 30 { return }
+        likedTask?.cancel()
+        likedTask = Task { [weak self] in
+            guard let isLiked = await SpotifyAccount.shared.isLiked(trackID), !Task.isCancelled else { return }
+            self?.showLiked(isLiked, trackID)
         }
     }
 
@@ -113,7 +154,12 @@ final class MusicService {
     private func report(_ report: NowPlaying?, from app: MusicApp) {
         guard apps.contains(app) else { return } // Asked before the source was changed.
         if report == nil { refreshTasks[app]?.cancel() }
+        var report = report
+        if app == .spotify, let track = report, SpotifyAccount.shared.isConnected {
+            report = track.favorited(liked?.trackID == track.trackID ? liked?.isLiked : nil)
+        }
         let new = NowPlaying.choose(current: current, report: report, from: app)
+        if let new, new.app == .spotify { readLiked(new.trackID) }
         guard new != current else { return }
         let isSameTrack = new?.app == current?.app && new?.trackID == current?.trackID
         current = new

@@ -56,10 +56,12 @@ private struct FocusRing: Shape {
 struct IslandButtonStyle: PrimitiveButtonStyle {
     /// Shrinks while pressed.
     var shrinks = false
+    /// Lights up a circle while pressed.
+    var hasCircle = true
 
     func makeBody(configuration: Configuration) -> some View {
         Group {
-            if shrinks { Button(configuration).buttonStyle(PressStyle()) } else { Button(configuration).buttonStyle(.plain) }
+            if shrinks { Button(configuration).buttonStyle(PressStyle(hasCircle: hasCircle)) } else { Button(configuration).buttonStyle(.plain) }
         }
         .focusable(false) // Otherwise Keyboard Navigation would stop at it twice.
         .keyboardControl { configuration.trigger() }
@@ -69,4 +71,5 @@ struct IslandButtonStyle: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == IslandButtonStyle {
     static var island: IslandButtonStyle { IslandButtonStyle() }
     static var press: IslandButtonStyle { IslandButtonStyle(shrinks: true) }
+    static var pressPlain: IslandButtonStyle { IslandButtonStyle(shrinks: true, hasCircle: false) }
 }

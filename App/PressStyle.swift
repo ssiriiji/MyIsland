@@ -2,11 +2,14 @@ import SwiftUI
 
 /// Buttons shrink and light up while pressed, as on iPhone. With Reduce Motion they only light up.
 struct PressStyle: ButtonStyle {
+    /// Lights up a circle. Without it the symbol dims instead.
+    var hasCircle = true
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(.primary.opacity(configuration.isPressed ? 0.1 : 0), in: .circle.scale(1.1))
+            .background(.primary.opacity(configuration.isPressed && hasCircle ? 0.1 : 0), in: .circle.scale(1.1))
+            .opacity(configuration.isPressed && !hasCircle ? 0.6 : 1)
             .scaleEffect(configuration.isPressed && !reducesMotion ? 0.86 : 1)
             .animation(reducesMotion ? .easeOut(duration: 0.1) : .spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)
     }

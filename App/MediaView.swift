@@ -8,7 +8,7 @@ struct MediaView: View {
     /// Off where something else draws the cover in the same place.
     var showsCover = true
     @AppStorage(SettingsKey.coverGlow) private var glowStrength = CoverGlow.standard
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.islandAccent) private var tint
     @Environment(\.isOnGlass) private var isOnGlass
 
     var body: some View {
@@ -81,14 +81,12 @@ struct MediaView: View {
                 button("backward.fill", "เพลงก่อนหน้า") { model.onMusicCommand(.previous) }
                 Button { model.onMusicCommand(.playPause) } label: {
                     Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3.weight(.bold))
+                        .font(.largeTitle) // Larger than the rest, because it is used most.
                         .contentTransition(.symbolEffect(.replace.offUp))
-                        .foregroundStyle(colorScheme == .light ? .white : .black)
                         .frame(width: 36, height: 36)
-                        .background(.primary, in: .circle)
-                        .contentShape(.circle)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.press)
+                .buttonStyle(.pressPlain)
                 .accessibilityLabel(track.isPlaying ? "หยุด" : "เล่น")
                 button("forward.fill", "เพลงถัดไป") { model.onMusicCommand(.next) }
             }
@@ -103,24 +101,21 @@ struct MediaView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.title3.weight(.medium))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 28, height: 28)
                 .contentShape(.rect)
         }
-        .buttonStyle(.press)
+        .buttonStyle(.pressPlain)
         .help(label)
         .accessibilityLabel(label)
     }
 
+    /// Bright with a dot under it while on, and dim while off. No circle, like the other buttons here.
     private func toggle(_ symbol: String, _ label: String, _ isOn: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            SwitchMark(symbol: symbol, isOn: isOn, size: 24, font: .callout.weight(.medium), hasPlate: false)
-                .frame(width: 28, height: 28) // Easier to hit than it looks.
-                .contentShape(.rect)
-        }
-        .buttonStyle(.island)
-        .help(label)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        button(symbol, label, action)
+            .opacity(isOn ? 1 : 0.6)
+            .overlay(alignment: .bottom) { Circle().fill(tint).frame(width: 4, height: 4).offset(y: 2).opacity(isOn ? 1 : 0).allowsHitTesting(false) }
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

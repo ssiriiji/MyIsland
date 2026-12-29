@@ -229,7 +229,46 @@ struct MusicSettings: View {
             } footer: {
                 Text("เนื้อเพลงจะส่งชื่อเพลงและศิลปินไปค้นที่ LRCLIB")
             }
+            SpotifySettings()
             ResetButton(keys: [SettingsKey.musicSource, SettingsKey.coverGlow, SettingsKey.musicWings, SettingsKey.songNotice, SettingsKey.lyrics])
+        }
+    }
+}
+
+/// Signing in to Spotify with the user's own developer app, which Spotify requires for liking songs.
+private struct SpotifySettings: View {
+    @AppStorage(SettingsKey.spotifyClientID) private var clientID = ""
+    private let account = SpotifyAccount.shared
+
+    var body: some View {
+        Section {
+            if account.isConnected {
+                LabeledContent("เชื่อมต่อแล้ว") { Button("ยกเลิกการเชื่อมต่อ", action: account.disconnect) }
+            } else {
+                LabeledContent("1. สร้างแอปใน Spotify Dashboard และเลือก Web API") {
+                    Button("เปิด Dashboard…") { NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!) }
+                }
+                LabeledContent {
+                    Button("คัดลอก") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(SpotifyLibrary.redirect, forType: .string)
+                    }
+                } label: {
+                    Text("2. ใส่ Redirect URI นี้")
+                    Text(SpotifyLibrary.redirect).textSelection(.enabled)
+                }
+                TextField("3. วาง Client ID", text: $clientID, prompt: Text("ตัวอักษร 32 ตัว"))
+                    .onChange(of: clientID) { clientID = clientID.trimmingCharacters(in: .whitespacesAndNewlines) }
+                LabeledContent("4. ลงชื่อเข้าใช้") {
+                    Button(account.isConnecting ? "กำลังเชื่อมต่อ…" : "เชื่อมต่อ Spotify", action: account.connect)
+                        .disabled(account.isConnecting || !SpotifyLibrary.isClientID(clientID))
+                }
+            }
+            if let problem = account.problem { Text(problem).foregroundStyle(.red) }
+        } header: {
+            Text("ปุ่มถูกใจสำหรับ Spotify")
+        } footer: {
+            Text("Spotify กำหนดให้ใช้แอปของตัวเองและต้องมี Premium แอปขอแค่สิทธิ์ดูและแก้เพลงที่ถูกใจ เก็บการเข้าใช้ไว้ในพวงกุญแจของ Mac และต้องเชื่อมต่อใหม่ทุก 6 เดือน")
         }
     }
 }
@@ -359,6 +398,7 @@ struct AboutSettings: View {
             LabeledContent("สภาพอากาศ", value: AppleWeather.isAvailable ? "ตำแหน่งโดยประมาณ ไปที่ Apple" : "พิกัดเมืองที่เลือก ไปที่ Open-Meteo")
             LabeledContent("เนื้อเพลง", value: "ชื่อเพลงและศิลปิน ไปที่ LRCLIB")
             LabeledContent("ปกเพลง Spotify", value: "โหลดรูปจาก Spotify")
+            LabeledContent("ถูกใจเพลง Spotify", value: "รหัสเพลง ไปที่ Spotify เมื่อเชื่อมต่อไว้")
         }
     }
 }

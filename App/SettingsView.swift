@@ -41,6 +41,8 @@ enum SettingsKey {
     static let musicSource = "musicSource"
     static let coverGlow = "coverGlow"
     static let settingsPage = "settingsPage"
+    static let spotifyClientID = "spotifyClientID"
+    static let spotifyConnected = "spotifyConnected"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [roundsCorners: true, haptics: true, battery: true, volume: true, weather: true, mirror: true, microphone: true, recording: true, captureNotice: true, calendar: true, music: true, musicWings: true, songNotice: true, showsLyrics: true, tabNames: true, files: true, shelf: true, agents: true, pets: true, openAfter: 0.0])
@@ -113,7 +115,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "จอ รอยบาก trackpad สั่น ชี้ค้าง คลิก เปิดเกาะ บัง คีย์ลัด option space ล็อกอิน เปิดอัตโนมัติ"
         case .appearance: "ธีม กระจก โปร่ง liquid glass นีออน ดำ สว่าง สีเน้น มุมจอ"
         case .layout: "แท็บ ชื่อแท็บ เรียง ซ่อน กระจก กล้อง แผ่น หน้าหลัก วันที่"
-        case .music: "สื่อ apple music spotify เนื้อเพลง ปก นีออน แสง เรือง"
+        case .music: "สื่อ apple music spotify ถูกใจ หัวใจ like client id เนื้อเพลง ปก นีออน แสง เรือง"
         case .files: "ดาวน์โหลด ภาพแคป พักไฟล์ airdrop zip"
         case .clipboard: "คัดลอก ประวัติ ปักหมุด clipboard"
         case .power: "ประหยัดพลังงาน ชาร์จ แบตเตอรี่ ระดับเสียง ความสว่าง แสง ไมค์ อัดหน้าจอ แคป battery volume brightness"

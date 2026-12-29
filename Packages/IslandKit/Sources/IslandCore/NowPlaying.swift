@@ -19,7 +19,7 @@ public struct NowPlaying: Equatable, Sendable {
     public let isPlaying: Bool
     public let artworkURL: URL?
     /// Nil when the app cannot mark favorites.
-    public let isFavorite: Bool?
+    public private(set) var isFavorite: Bool?
     /// Nil when the app can't play what is on in random order.
     public private(set) var isShuffling: Bool?
     /// When `position` was read.
@@ -64,6 +64,13 @@ public struct NowPlaying: Equatable, Sendable {
     public func shuffled(_ on: Bool) -> NowPlaying {
         var copy = self
         copy.isShuffling = on
+        return copy
+    }
+
+    /// The same track after it was liked, or once that is known.
+    public func favorited(_ on: Bool?) -> NowPlaying {
+        var copy = self
+        copy.isFavorite = on
         return copy
     }
 
